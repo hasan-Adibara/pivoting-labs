@@ -1,0 +1,40 @@
+# LAB-ONLY. Three-container topology: attacker -> dmz pivot (two NICs) ->
+# internal target that is NOT routable from the attacker. Reproduce:
+#
+#   docker compose -f pivoting-labs-lab.yml up -d
+#   # terminal 1: start the relay on the pivot
+#   docker compose -f pivoting-labs-lab.yml exec pivot python /poc.py relay 9000 target 9000
+#   # terminal 2: from the attacker, probe direct (must fail) then through the pivot
+#   docker compose -f pivoting-labs-lab.yml exec attacker python /poc.py probe target 9000 pivot 9000
+#
+# The target answers with a time banner (stdlib socket server) so the probe
+# has something to reach. Under 5 minutes total.
+services:
+  attacker:
+    image: python:3.12-alpine
+    container_name: pivot-attacker
+    networks: [dmz]
+    volumes:
+      - ../v5-poc/pivoting-labs-poc.py:/poc.py:ro
+    command: sleep infinity
+
+  pivot:
+    image: python:3.12-alpine
+    container_name: pivot-node
+    networks: [dmz, internal]
+    volumes:
+      - ../v5-poc/pivoting-labs-poc.py:/poc.py:ro
+    command: sleep infinity
+
+  target:
+    image: python:3.12-alpine
+    container_name: pivot-target
+    networks: [internal]
+    volumes:
+      - ./pivoting-labs-lab-app/banner.py:/banner.py:ro
+    command: python /banner.py
+
+networks:
+  dmz:
+  internal:
+    internal: true
